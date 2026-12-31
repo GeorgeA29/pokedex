@@ -2,6 +2,7 @@
 // Con "node build.mjs --solo-datos" no se tocan las imágenes.
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
+import { evolutionTexts } from './evolution-text.mjs';
 
 const CSV = 'https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/';
 const IMG = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
@@ -33,13 +34,21 @@ async function csv(name) {
   return rows.map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 }
 
-const [pokemon, stats, slots, types, abilities, abilityNames, abilityTexts, pokemonAbilities, species] = await Promise.all(['pokemon', 'pokemon_stats', 'pokemon_types', 'types',
-  'abilities', 'ability_names', 'ability_flavor_text', 'pokemon_abilities', 'pokemon_species'].map(n => csv(n + '.csv')));
+const [pokemon, stats, slots, types, abilities, abilityNames, abilityTexts, pokemonAbilities, species, evolutionRows, forms, itemNames, moveNames, typeNames] = await Promise.all(['pokemon', 'pokemon_stats', 'pokemon_types', 'types',
+  'abilities', 'ability_names', 'ability_flavor_text', 'pokemon_abilities', 'pokemon_species',
+  'pokemon_evolution', 'pokemon_forms', 'item_names', 'move_names', 'type_names'].map(n => csv(n + '.csv')));
 const ES = '7', EN = '9';
 const typeName = Object.fromEntries(types.map(t => [t.id, t.identifier]));
 const byId = new Map(pokemon.map(p => [p.id, { slug: p.identifier, id: +p.id, num: +p.species_id, types: [], stats: [], abilities: [] }]));
 for (const s of slots) byId.get(s.pokemon_id).types[s.slot - 1] = typeName[s.type_id];
 for (const s of stats) if (+s.stat_id <= 6) byId.get(s.pokemon_id).stats[s.stat_id - 1] = +s.base_stat;
+
+const spanish = (rows, key, id) => (rows.find(r => r[key] === id && r.local_language_id === ES && r.name) || rows.find(r => r[key] === id && r.local_language_id === EN)).name;
+const evolvesHow = evolutionTexts({
+  rows: evolutionRows, pokemon, forms,
+  itemName: id => spanish(itemNames, 'item_id', id), moveName: id => spanish(moveNames, 'move_id', id), typeName: id => spanish(typeNames, 'type_id', id),
+  speciesName: id => { const s = species.find(s => s.id === id).identifier; return s[0].toUpperCase() + s.slice(1); },
+});
 
 const abilityById = new Map(abilities.filter(a => a.is_main_series === '1').map(a => [a.id, { slug: a.identifier, name: '', text: '' }]));
 for (const lang of [EN, ES]) // el español pisa al inglés cuando existe
@@ -59,7 +68,8 @@ const list = all.filter(p => !skipped.includes(p));
 await fs.writeFile(new URL('data.js', OUT), '// Generado por tools/build.mjs: [identificador, número, tipos, habilidades (* = oculta), PS, Ataque, Defensa, At. Esp., Def. Esp., Velocidad]\nconst POKEMON = [\n'
   + list.map(p => JSON.stringify([p.slug, p.num, p.types.filter(Boolean).join(' '), p.abilities.join(' '), ...p.stats])).join(',\n') + '\n];\n'
   + '// [identificador, nombre, descripción]\nconst ABILITIES = [\n' + abilityList.map(a => JSON.stringify([a.slug, a.name, a.text])).join(',\n') + '\n];\n'
-  + '// número: número del que evoluciona\nconst EVOLVES_FROM = ' + JSON.stringify(Object.fromEntries(species.filter(s => s.evolves_from_species_id).map(s => [s.id, +s.evolves_from_species_id]))) + ';\n');
+  + '// número: número del que evoluciona\nconst EVOLVES_FROM = ' + JSON.stringify(Object.fromEntries(species.filter(s => s.evolves_from_species_id).map(s => [s.id, +s.evolves_from_species_id]))) + ';\n'
+  + '// identificador: cómo se llega a él desde su preevolución\nconst EVOLVES_HOW = ' + JSON.stringify(evolvesHow, null, 0).replaceAll('","', '",\n"') + ';\n');
 console.log({ pokemon: list.length, descartados: skipped.map(p => p.slug), sinHabilidad: list.filter(p => !p.abilities.length).map(p => p.slug),
   habilidades: abilityList.length, sinTexto: abilityList.filter(a => !a.text).map(a => a.name) });
 if (process.argv.includes('--solo-datos')) process.exit();

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pokédex</title>
-<meta name="claude:search" content="Pokédex en español: un buscador de Pokémon por nombre o número, con megas y formas regionales. Cada ficha muestra la imagen, el tipo, las estadísticas base y las debilidades ×4 y ×2, y compara las estadísticas de toda su línea evolutiva. El apartado Equipo permite reunir seis Pokémon, dar a cada uno cualquier habilidad y leer una opinión con nota sobre si el equipo está bien.">
+<meta name="claude:search" content="Pokédex en español: un buscador de Pokémon por nombre o número, con megas y formas regionales. Cada ficha muestra la imagen, el tipo, las estadísticas base y las debilidades ×4 y ×2, y compara las estadísticas de toda su línea evolutiva, con el nivel al que evoluciona cada uno. También recomienda la mejor naturaleza. El apartado Equipo permite reunir seis Pokémon, dar a cada uno cualquier habilidad y leer una opinión con nota sobre si el equipo está bien.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23fff' stroke='%23191c2b' stroke-width='3'/%3E%3Cpath d='M2 16a14 14 0 0 1 28 0z' fill='%23e8443a' stroke='%23191c2b' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23fff' stroke='%23191c2b' stroke-width='3'/%3E%3C/svg%3E">
 <style>
   :root { --ink: #191c2b; --muted: #565b70; --line: #dfe2ea; --c1: #f7d13d; --c2: #f7d13d; color-scheme: light; }
@@ -44,7 +44,7 @@
   #list span { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 
   #card, #team { background: #fff; border-radius: 20px; padding: 28px; }
-  #card { display: grid; grid-template-columns: 320px 1fr; gap: 28px 40px; }
+  #card { display: grid; grid-template-columns: 320px 1fr; grid-template-rows: auto 1fr; gap: 28px 40px; }
   .who { display: flex; flex-direction: column; }
   .num { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
   h1 { font-size: 36px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; overflow-wrap: anywhere; margin-bottom: 12px; }
@@ -59,7 +59,8 @@
   .bar i { display: block; height: 100%; border-radius: 6px; background: var(--c1); box-shadow: inset 0 0 0 1px rgb(25 28 43 / .35); }
   .stats .total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; font-weight: 700; }
 
-  .evo { grid-column: 1 / -1; grid-row: 2; }
+  .details { grid-area: 1 / 2 / 3 / 3; }
+  .evo { grid-column: 1 / -1; grid-row: 3; }
   .evo .line { display: grid; grid-template-columns: 48px minmax(0, 1fr) repeat(7, 52px); column-gap: 8px; align-items: center; padding: 4px 10px; border-radius: 12px; color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
   .evo li { border-top: 1px solid var(--line); }
   .evo .line > span { text-align: right; }
@@ -67,8 +68,14 @@
   .evo .line .best { font-weight: 800; }
   .evo a.line:hover { background: #e9ecf4; }
   .evo a.line[aria-current] { background: color-mix(in srgb, var(--c1) 32%, #fff); }
+  .evo .line small { display: block; color: var(--muted); font-size: 14px; font-weight: 400; line-height: 1.3; }
   .evo .cols { color: var(--muted); font-size: 14px; font-weight: 600; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .nature { grid-area: 2 / 1; }
+  .nature h2 { margin-bottom: 6px; }
+  .nature p + p { margin-top: 4px; }
+  .nature b { font-size: 20px; }
 
   .weak { margin-top: 28px; }
   .weak .row { display: flex; gap: 14px; align-items: baseline; margin-bottom: 12px; }
@@ -88,6 +95,7 @@
   .slots label { display: block; margin: 12px 0 4px; font-weight: 600; font-size: 14px; }
   .slots select { width: 100%; height: 46px; padding: 0 10px; font: inherit; color: inherit; background: #fff; border: 2px solid var(--ink); border-radius: 10px; }
   .slots .note { margin-top: 8px; }
+  .slots .advice { margin-top: 8px; font-size: 14px; }
   #opinion { margin-top: 28px; }
   .verdict { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
   .verdict b { font-size: 44px; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -99,14 +107,14 @@
   #opinion > .note { margin-top: 20px; }
 
   @media (max-width: 760px) {
-    #card { grid-template-columns: 1fr; }
+    #card { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
     #card, #team { padding: 20px; }
     .slots, .says { grid-template-columns: minmax(0, 1fr); }
     .who { display: grid; grid-template-columns: minmax(0, 1fr) 108px; grid-template-rows: auto auto 1fr auto; column-gap: 12px; }
     .who > * { grid-column: 1; align-self: start; }
     .who .art { grid-area: 1 / 2 / 4 / 3; height: 120px; margin: 0; }
     .who .add { grid-column: 1 / -1; justify-self: stretch; margin-top: 14px; }
-    .evo { grid-row: auto; }
+    .evo, .details, .nature { grid-area: auto; }
     .evo .line { grid-template-columns: 44px repeat(6, minmax(0, 1fr)) 38px; column-gap: 2px; padding: 6px 8px 6px 0; font-size: 15px; }
     .evo .line .thumb { grid-row: 1 / 3; }
     .evo .line b { grid-column: 2 / -1; padding-left: 10px; }
@@ -134,9 +142,10 @@
 </main>
 
 <!-- Sube el número de ?v= al cambiar cualquiera de estos archivos: evita que el navegador mezcle versiones. -->
-<script src="data.js?v=3"></script>
-<script src="equipo.js?v=3"></script>
-<script src="evoluciones.js?v=3"></script>
+<script src="data.js?v=4"></script>
+<script src="equipo.js?v=4"></script>
+<script src="evoluciones.js?v=4"></script>
+<script src="naturaleza.js?v=4"></script>
 <script>
 // Datos e imágenes van junto a la página (los genera tools/build.mjs). Las ilustraciones se cargan por bloques.
 const CHUNK = 40, COLS = 40, CELL = 48;
@@ -243,7 +252,7 @@ function evolutions(p) {
   const best = SHORT.map((_, k) => Math.max(...rows.map(r => r[k])));
   return `<h2>Evoluciones</h2>
     <div class="line cols" aria-hidden="true"><i></i><b></b>${SHORT.map(n => `<span>${n}</span>`).join('')}</div>
-    <ul>${family.map((f, i) => `<li><a class="line" href="#${f.slug}"${f === p ? ' aria-current="true"' : ''}>${thumb(f)}<b>${f.title}</b>${
+    <ul>${family.map((f, i) => `<li><a class="line" href="#${f.slug}"${f === p ? ' aria-current="true"' : ''}>${thumb(f)}<b>${f.title}${EVOLVES_HOW[f.slug] ? `<small>${EVOLVES_HOW[f.slug]}</small>` : ''}</b>${
       rows[i].map((v, k) => `<span${v === best[k] ? ' class="best"' : ''}><span class="sr">${STATS[k] || 'Total'} </span>${v}</span>`).join('')}</a></li>`).join('')}</ul>`;
 }
 
@@ -254,6 +263,7 @@ function render(p) {
   const taken = matchup(types);
   const weak = m => Object.keys(T).filter(t => taken[t] === m);
   const total = p.stats.reduce((a, b) => a + b, 0);
+  const nature = bestNature(p);
 
   document.title = `${name} · Pokédex`;
   document.body.style.setProperty('--c1', T[types[0]][1]);
@@ -268,7 +278,7 @@ function render(p) {
       <button type="button" class="add"></button>
     </section>
     <section class="evo">${evolutions(p)}</section>
-    <div>
+    <div class="details">
       <section>
         <h2>Estadísticas base</h2>
         <dl class="stats">
@@ -281,7 +291,13 @@ function render(p) {
         ${[4, 2].filter(m => weak(m).length).map(m => `<div class="row"><b>×${m}</b><ul class="types">${weak(m).map(badge).join('')}</ul></div>`).join('') || '<p>No tiene debilidades.</p>'}
         <p class="note">Según su tipo, sin contar habilidades como Levitación.</p>
       </section>
-    </div>`;
+    </div>
+    <section class="nature">
+      <h2>Mejor naturaleza</h2>
+      <p><b>${nature.name}</b> (+${nature.up}, −${nature.down})</p>
+      <p>${nature.why}${nature.other ? ` ${nature.other}.` : ''}</p>
+      <p class="note">Recomendación general según sus estadísticas base.</p>
+    </section>`;
   const add = card.querySelector('.add');
   const state = () => {
     const inside = team.some(m => m.p === p);
@@ -344,6 +360,7 @@ function renderTeam() {
         <optgroup label="Todas las demás">${ABILITIES.filter(a => !own.includes(a[0])).map(a => option(a[0], m.ability)).join('')}</optgroup>
       </select>
       <p class="note">${abilityNote(m)}</p>
+      <p class="advice">Naturaleza recomendada: <b>${bestNature(m.p).name}</b></p>
     </li>`;
   }).join('');
   const full = team.length === SIZE;
