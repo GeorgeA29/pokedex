@@ -33,8 +33,8 @@ async function csv(name) {
   return rows.map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 }
 
-const [pokemon, stats, slots, types, abilities, abilityNames, abilityTexts, pokemonAbilities] = await Promise.all(['pokemon', 'pokemon_stats', 'pokemon_types', 'types',
-  'abilities', 'ability_names', 'ability_flavor_text', 'pokemon_abilities'].map(n => csv(n + '.csv')));
+const [pokemon, stats, slots, types, abilities, abilityNames, abilityTexts, pokemonAbilities, species] = await Promise.all(['pokemon', 'pokemon_stats', 'pokemon_types', 'types',
+  'abilities', 'ability_names', 'ability_flavor_text', 'pokemon_abilities', 'pokemon_species'].map(n => csv(n + '.csv')));
 const ES = '7', EN = '9';
 const typeName = Object.fromEntries(types.map(t => [t.id, t.identifier]));
 const byId = new Map(pokemon.map(p => [p.id, { slug: p.identifier, id: +p.id, num: +p.species_id, types: [], stats: [], abilities: [] }]));
@@ -58,7 +58,8 @@ const list = all.filter(p => !skipped.includes(p));
 
 await fs.writeFile(new URL('data.js', OUT), '// Generado por tools/build.mjs: [identificador, número, tipos, habilidades (* = oculta), PS, Ataque, Defensa, At. Esp., Def. Esp., Velocidad]\nconst POKEMON = [\n'
   + list.map(p => JSON.stringify([p.slug, p.num, p.types.filter(Boolean).join(' '), p.abilities.join(' '), ...p.stats])).join(',\n') + '\n];\n'
-  + '// [identificador, nombre, descripción]\nconst ABILITIES = [\n' + abilityList.map(a => JSON.stringify([a.slug, a.name, a.text])).join(',\n') + '\n];\n');
+  + '// [identificador, nombre, descripción]\nconst ABILITIES = [\n' + abilityList.map(a => JSON.stringify([a.slug, a.name, a.text])).join(',\n') + '\n];\n'
+  + '// número: número del que evoluciona\nconst EVOLVES_FROM = ' + JSON.stringify(Object.fromEntries(species.filter(s => s.evolves_from_species_id).map(s => [s.id, +s.evolves_from_species_id]))) + ';\n');
 console.log({ pokemon: list.length, descartados: skipped.map(p => p.slug), sinHabilidad: list.filter(p => !p.abilities.length).map(p => p.slug),
   habilidades: abilityList.length, sinTexto: abilityList.filter(a => !a.text).map(a => a.name) });
 if (process.argv.includes('--solo-datos')) process.exit();
