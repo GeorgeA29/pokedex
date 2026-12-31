@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pokédex</title>
-<meta name="claude:search" content="Pokédex en español: un buscador de Pokémon por nombre o número, con megas y formas regionales. Cada ficha muestra la imagen, el tipo, las estadísticas base y las debilidades ×4 y ×2, y compara las estadísticas de toda su línea evolutiva, con el nivel al que evoluciona cada uno. También recomienda la mejor naturaleza. El apartado Equipo permite reunir seis Pokémon, dar a cada uno cualquier habilidad y leer una opinión con nota sobre si el equipo está bien.">
+<meta name="claude:search" content="Pokédex en español: un buscador de Pokémon por nombre o número, con megas y formas regionales. Cada ficha muestra la imagen, el tipo, las estadísticas base y las debilidades ×4 y ×2, y compara las estadísticas de toda su línea evolutiva, con el nivel al que evoluciona cada uno. También muestra resistencias, versión shiny, grito y mejor naturaleza. El apartado Lista filtra por tipo y generación y ordena por estadísticas. El apartado Equipo permite reunir seis Pokémon, dar a cada uno cualquier habilidad y leer una opinión con nota sobre si el equipo está bien.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23fff' stroke='%23191c2b' stroke-width='3'/%3E%3Cpath d='M2 16a14 14 0 0 1 28 0z' fill='%23e8443a' stroke='%23191c2b' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23fff' stroke='%23191c2b' stroke-width='3'/%3E%3C/svg%3E">
 <style>
   :root { --ink: #191c2b; --muted: #565b70; --line: #dfe2ea; --c1: #f7d13d; --c2: #f7d13d; color-scheme: light; }
@@ -43,7 +43,7 @@
   .thumb { flex: none; width: 48px; height: 48px; background: url(thumbs.webp); }
   #list span { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-  #card, #team { background: #fff; border-radius: 20px; padding: 28px; }
+  #card, #team, #browse { background: #fff; border-radius: 20px; padding: 28px; }
   #card { display: grid; grid-template-columns: 320px 1fr; gap: 28px 40px; }
   .who { display: flex; flex-direction: column; }
   .num { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -72,19 +72,43 @@
   .evo .cols { color: var(--muted); font-size: 14px; font-weight: 600; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  .nature { grid-area: 3 / 1 / 4 / -1; }
+  .resist { grid-area: 3 / 2; }
+  .nature { grid-area: 3 / 1; }
   .nature h2 { margin-bottom: 6px; }
   .nature p + p { margin-top: 4px; }
   .nature b { font-size: 20px; }
 
-  .weak { margin-top: 28px; }
+  .details .weak { margin-top: 28px; }
   .weak .row { display: flex; gap: 14px; align-items: baseline; margin-bottom: 12px; }
+  .weak * + h2 { margin-top: 24px; }
   .weak .row > b { flex: 0 0 34px; font-size: 20px; }
   .note { color: var(--muted); font-size: 14px; }
   .msg { grid-column: 1 / -1; padding: 40px 0; text-align: center; }
 
-  .add { min-height: 46px; margin-top: 20px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; font-weight: 700; cursor: pointer; }
-  .add:disabled { border-color: var(--line); color: var(--muted); cursor: default; }
+  .add, .acts button { min-height: 46px; padding: 4px 14px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; font-weight: 700; cursor: pointer; }
+  .add:disabled, .acts button:disabled { border-color: var(--line); color: var(--muted); cursor: default; }
+  .acts { display: flex; gap: 8px; margin-top: 20px; }
+  .acts .add { flex: 1; }
+  .acts [aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+  #filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: end; }
+  #filters label { font-weight: 600; font-size: 14px; }
+  #filters select { display: block; width: 100%; height: 46px; margin-top: 4px; padding: 0 8px; font: inherit; font-size: 16px; font-weight: 400; color: inherit; background: #fff; border: 2px solid var(--ink); border-radius: 10px; }
+  #filters .check { grid-column: span 2; display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; font-weight: 400; }
+  #filters .check input { width: 22px; height: 22px; accent-color: var(--ink); }
+  #clear { grid-column: -3 / -1; justify-self: end; min-height: 44px; padding: 0; border: 0; background: none; text-decoration: underline; cursor: pointer; }
+  #count { margin: 16px 0 8px; font-weight: 700; }
+  #rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  #rows li { border-top: 1px solid var(--line); }
+  #rows a { display: flex; align-items: center; gap: 10px; min-height: 68px; padding: 6px; border-radius: 10px; color: inherit; text-decoration: none; }
+  #rows a:hover { background: #e9ecf4; }
+  #rows b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #rows small { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
+  #rows .type { padding: 1px 8px; font-size: 13px; border-radius: 6px; }
+  #rows .value { flex: none; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  #rows strong { color: var(--ink); font-size: 20px; }
+  #more { width: 100%; margin-top: 20px; }
+
   .slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .slots > li { border: 1px solid #c5c9d6; border-radius: 14px; padding: 14px; min-height: 96px; }
   .slots > .empty { display: grid; place-items: center; border-style: dashed; color: var(--muted); }
@@ -108,13 +132,16 @@
 
   @media (max-width: 760px) {
     #card { grid-template-columns: minmax(0, 1fr); }
-    #card, #team { padding: 20px; }
+    #card, #team, #browse { padding: 20px; }
+    #filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #rows { grid-template-columns: minmax(0, 1fr); }
+    .acts button { padding: 4px 10px; }
     .slots, .says { grid-template-columns: minmax(0, 1fr); }
     .who { display: grid; grid-template-columns: minmax(0, 1fr) 108px; grid-template-rows: auto auto 1fr auto; column-gap: 12px; }
     .who > * { grid-column: 1; align-self: start; }
     .who .art { grid-area: 1 / 2 / 4 / 3; height: 120px; margin: 0; }
-    .who .add { grid-column: 1 / -1; justify-self: stretch; margin-top: 14px; }
-    .evo, .details, .nature { grid-area: auto; }
+    .who .acts { grid-column: 1 / -1; justify-self: stretch; margin-top: 14px; }
+    .evo, .details, .resist, .nature { grid-area: auto; }
     .evo .line { grid-template-columns: 44px repeat(6, minmax(0, 1fr)) 38px; column-gap: 2px; padding: 6px 8px 6px 0; font-size: 15px; }
     .evo .line .thumb { grid-row: 1 / 3; }
     .evo .line b { grid-column: 2 / -1; padding-left: 10px; }
@@ -127,7 +154,7 @@
 </head>
 <body>
 <main>
-  <nav aria-label="Apartados"><a id="toDex" href="#pikachu">Pokédex</a><a id="toTeam" href="#equipo">Equipo</a></nav>
+  <nav aria-label="Apartados"><a id="toDex" href="#pikachu">Pokédex</a><a id="toList" href="#lista">Lista</a><a id="toTeam" href="#equipo">Equipo</a></nav>
   <div class="search">
     <label for="q" id="qLabel">Busca un Pokémon</label>
     <input id="q" type="text" placeholder="Nombre o número" autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -135,6 +162,19 @@
     <ul id="list" role="listbox" aria-label="Resultados" hidden></ul>
   </div>
   <article id="card" aria-live="polite"></article>
+  <section id="browse" aria-label="Lista de Pokémon" hidden>
+    <form id="filters">
+      <label>Tipo <select id="fType1"></select></label>
+      <label>Segundo tipo <select id="fType2"></select></label>
+      <label>Generación <select id="fGen"></select></label>
+      <label>Ordenar por <select id="fOrder"></select></label>
+      <label class="check"><input type="checkbox" id="fForms"> Incluir megas y otras formas</label>
+      <button type="button" id="clear">Quitar filtros</button>
+    </form>
+    <p id="count" aria-live="polite"></p>
+    <ul id="rows"></ul>
+    <button type="button" class="add" id="more">Ver más</button>
+  </section>
   <section id="team" aria-label="Tu equipo" hidden>
     <ul class="slots" id="slots" tabindex="-1"></ul>
     <div id="opinion" aria-live="polite"></div>
@@ -142,14 +182,16 @@
 </main>
 
 <!-- Sube el número de ?v= al cambiar cualquiera de estos archivos: evita que el navegador mezcle versiones. -->
-<script src="data.js?v=4"></script>
-<script src="equipo.js?v=4"></script>
-<script src="evoluciones.js?v=4"></script>
-<script src="naturaleza.js?v=4"></script>
+<script src="data.js?v=5"></script>
+<script src="equipo.js?v=5"></script>
+<script src="evoluciones.js?v=5"></script>
+<script src="naturaleza.js?v=5"></script>
+<script src="lista.js?v=5"></script>
 <script>
-// Datos e imágenes van junto a la página (los genera tools/build.mjs). Las ilustraciones se cargan por bloques.
+// Datos e imágenes van junto a la página (los genera tools/build.mjs). Ilustraciones y gritos se cargan por bloques.
 const CHUNK = 40, COLS = 40, CELL = 48;
-const ART = [];
+const ART = [], SHINY = [], CRIES = [];
+const PACKS = { art: ART, shiny: SHINY, cries: CRIES };
 
 // Por tipo: nombre, color y qué ataques le hacen x2, x0,5 y x0 cuando defiende.
 const T = {
@@ -199,7 +241,7 @@ const all = POKEMON.map(([slug, num, types, abilities, ...stats], i) =>
   ({ i, slug, num, stats, types: types.split(' '), abilities: abilities.split(' ').filter(Boolean), title: title(slug), keys: [norm(slug), norm(title(slug))] }));
 const pad = n => String(n).padStart(4, '0');
 const thumb = p => `<i class="thumb" style="background-position:-${p.i % COLS * CELL}px -${Math.floor(p.i / COLS) * CELL}px"></i>`;
-let hits = [], active = -1, current;
+let hits = [], active = -1, shiny = false;
 
 // Habilidades que cambian el daño recibido: a qué tipo hacen inmune y cuánto multiplican otros.
 const IMMUNE = {
@@ -229,20 +271,49 @@ function matchup(types, ability) {
   return out;
 }
 
-function loadArt(p) {
-  const c = Math.floor(p.i / CHUNK), k = p.i % CHUNK;
-  const put = () => {
-    if (current !== p) return;
-    const img = card.querySelector('.art');
-    if (ART[c][k]) img.src = 'data:image/webp;base64,' + ART[c][k];
-    else img.remove();
-  };
-  if (ART[c]) return put();
-  const s = document.createElement('script');
-  s.src = `art/${c}.js`;
-  s.onload = () => { s.remove(); put(); };
-  s.onerror = () => { s.remove(); if (current === p) card.querySelector('.art').alt = 'No se ha podido cargar la imagen'; };
-  document.head.append(s);
+// Devuelve la imagen o el sonido de un Pokémon en base64 ('' si no existe).
+function load(folder, p) {
+  const c = Math.floor(p.i / CHUNK), pack = PACKS[folder], pick = () => pack[c][p.i % CHUNK];
+  if (pack[c]) return Promise.resolve(pick());
+  return new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = `${folder}/${c}.js`;
+    s.onload = () => { s.remove(); ok(pick()); };
+    s.onerror = () => { s.remove(); fail(new Error('sin conexión')); };
+    document.head.append(s);
+  });
+}
+
+async function loadArt(p) {
+  const wanted = shiny, img = card.querySelector('.art'), button = card.querySelector('.shiny');
+  const stale = () => shiny !== wanted || !img.isConnected;
+  button.setAttribute('aria-pressed', wanted);
+  try {
+    let data = await load(wanted ? 'shiny' : 'art', p);
+    if (stale()) return;
+    if (wanted && !data) {
+      button.disabled = true; button.textContent = 'Sin shiny'; button.setAttribute('aria-pressed', 'false');
+      data = await load('art', p);
+      if (stale()) return;
+    }
+    if (data) img.src = 'data:image/webp;base64,' + data;
+    else img.style.visibility = 'hidden';
+  } catch { if (!stale()) img.alt = 'No se ha podido cargar la imagen'; }
+}
+
+const player = new Audio();
+async function playCry(p, button) {
+  try {
+    const data = await load('cries', p);
+    if (!button.isConnected) return;
+    if (!data) { button.disabled = true; button.textContent = 'Sin grito'; return; }
+    player.src = 'data:audio/mpeg;base64,' + data;
+    await player.play();
+    button.textContent = 'Grito';
+  } catch (e) {
+    // Algún móvil no deja sonar si la carga tardó: al segundo toque ya está descargado.
+    if (e.name !== 'AbortError') button.textContent = 'Reintentar';
+  }
 }
 
 function evolutions(p) {
@@ -258,10 +329,10 @@ function evolutions(p) {
 
 function render(p) {
   const fromEvo = document.activeElement.closest('.evo');
-  current = p;
   const { types, title: name } = p;
   const taken = matchup(types);
-  const weak = m => Object.keys(T).filter(t => taken[t] === m);
+  const rows = list => list.map(m => [m, Object.keys(T).filter(t => taken[t] === m)]).filter(r => r[1].length)
+    .map(([m, ts]) => `<div class="row"><b>×${{ .5: '½', .25: '¼' }[m] ?? m}</b><ul class="types">${ts.map(badge).join('')}</ul></div>`).join('');
   const total = p.stats.reduce((a, b) => a + b, 0);
   const nature = bestNature(p);
 
@@ -275,7 +346,7 @@ function render(p) {
       <h1>${name}</h1>
       <ul class="types" aria-label="Tipo">${types.map(badge).join('')}</ul>
       <img class="art" alt="${name}">
-      <button type="button" class="add"></button>
+      <div class="acts"><button type="button" class="add"></button><button type="button" class="shiny" aria-pressed="false">Shiny</button><button type="button" class="cry">Grito</button></div>
     </section>
     <section class="evo">${evolutions(p)}</section>
     <div class="details">
@@ -288,10 +359,15 @@ function render(p) {
       </section>
       <section class="weak">
         <h2>Débil contra</h2>
-        ${[4, 2].filter(m => weak(m).length).map(m => `<div class="row"><b>×${m}</b><ul class="types">${weak(m).map(badge).join('')}</ul></div>`).join('') || '<p>No tiene debilidades.</p>'}
+        ${rows([4, 2]) || '<p>No tiene debilidades.</p>'}
         <p class="note">Según su tipo, sin contar habilidades como Levitación.</p>
       </section>
     </div>
+    <section class="weak resist">
+      <h2>Resiste</h2>
+      ${rows([.5, .25]) || '<p>No resiste ningún tipo.</p>'}
+      ${rows([0]) && '<h2>Inmune a</h2>' + rows([0])}
+    </section>
     <section class="nature">
       <h2>Mejor naturaleza</h2>
       <p><b>${nature.name}</b> (+${nature.up}, −${nature.down})</p>
@@ -306,6 +382,8 @@ function render(p) {
   };
   add.onclick = () => { addToTeam(p); state(); };
   state();
+  card.querySelector('.shiny').onclick = () => { shiny = !shiny; loadArt(p); };
+  card.querySelector('.cry').onclick = e => playCry(p, e.target);
   $('toDex').href = '#' + p.slug;
   if (fromEvo) card.querySelector('.evo [aria-current]')?.focus({ preventScroll: true });
   loadArt(p);
@@ -403,6 +481,7 @@ function closeList() {
 }
 
 function suggest() {
+  if (view === 'lista') { shown = PAGE; return renderList(); }
   const text = norm(q.value);
   if (!text) return closeList();
   const isNum = /^\d+$/.test(text);
@@ -431,12 +510,12 @@ function mark(i) {
 function choose(i) {
   if (!hits[i]) return;
   q.value = ''; q.blur(); closeList();
-  if (location.hash === '#equipo') { addToTeam(hits[i]); renderTeam(); }
+  if (view === 'equipo') { addToTeam(hits[i]); renderTeam(); }
   else location.hash = hits[i].slug;
 }
 
 q.addEventListener('input', suggest);
-q.addEventListener('focus', suggest);
+q.addEventListener('focus', () => view !== 'lista' && suggest());
 q.addEventListener('blur', closeList);
 q.addEventListener('keydown', e => {
   if (list.hidden) return;
@@ -450,21 +529,36 @@ q.addEventListener('keydown', e => {
 list.addEventListener('mousedown', e => e.preventDefault()); // no perder el foco antes del clic
 list.addEventListener('click', e => choose(e.target.closest('[data-i]')?.dataset.i));
 
+// ---- Apartados ----
+const VIEWS = {
+  pokedex: { link: 'toDex', box: 'card', label: 'Busca un Pokémon', render: renderSlug },
+  lista: { link: 'toList', box: 'browse', label: 'Busca en la lista', render: renderList },
+  equipo: { link: 'toTeam', box: 'team', label: 'Añade un Pokémon a tu equipo', render: renderTeam },
+};
+let view, listMemory = { text: '', y: 0 };
+
 function route() {
-  const slug = location.hash.slice(1).toLowerCase() || 'pikachu';
-  const inTeam = slug === 'equipo';
-  card.hidden = inTeam; $('team').hidden = !inTeam;
-  $(inTeam ? 'toTeam' : 'toDex').setAttribute('aria-current', 'page');
-  $(inTeam ? 'toDex' : 'toTeam').removeAttribute('aria-current');
-  $('qLabel').textContent = inTeam ? 'Añade un Pokémon a tu equipo' : 'Busca un Pokémon';
-  q.value = ''; closeList();
-  if (inTeam) { current = null; return renderTeam(); }
+  if (view === 'lista') listMemory = { text: q.value, y: scrollY };
+  const from = view, slug = location.hash.slice(1).toLowerCase() || 'pikachu';
+  view = slug === 'lista' || slug === 'equipo' ? slug : 'pokedex';
+  for (const key in VIEWS) {
+    $(VIEWS[key].box).hidden = key !== view;
+    if (key === view) $(VIEWS[key].link).setAttribute('aria-current', 'page');
+    else $(VIEWS[key].link).removeAttribute('aria-current');
+  }
+  closeList();
+  q.value = view === 'lista' ? listMemory.text : '';
   q.disabled = false; q.placeholder = 'Nombre o número';
+  $('qLabel').textContent = VIEWS[view].label;
+  VIEWS[view].render(slug);
+  if (from && from !== view) scrollTo(0, view === 'lista' ? listMemory.y : 0);
+}
+function renderSlug(slug) {
   const p = all.find(p => p.slug === slug || String(p.num) === slug);
   if (p) return render(p);
-  current = null;
   card.innerHTML = '<p class="msg">Ese Pokémon no existe. Prueba con otro nombre o número.</p>';
 }
+setupList();
 addEventListener('hashchange', route);
 route();
 </script>

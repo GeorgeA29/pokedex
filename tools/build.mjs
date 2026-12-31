@@ -1,11 +1,14 @@
 // Regenera los datos e imágenes de la Pokédex a partir de PokeAPI: npm install && npm run build
-// Con "node build.mjs --solo-datos" no se tocan las imágenes.
+// Los datos se escriben siempre. Para rehacer solo una parte: node build.mjs datos | imagenes | shiny | gritos
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
+import { OggVorbisDecoder } from '@wasm-audio-decoders/ogg-vorbis';
+import { Mp3Encoder } from '@breezystack/lamejs';
 import { evolutionTexts } from './evolution-text.mjs';
 
 const CSV = 'https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/';
 const IMG = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
+const CRY = 'https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/';
 const OUT = new URL('../', import.meta.url);
 const CHUNK = 40, COLS = 40, CELL = 48; // index.html usa los mismos valores
 
@@ -72,28 +75,71 @@ await fs.writeFile(new URL('data.js', OUT), '// Generado por tools/build.mjs: [i
   + '// identificador: cómo se llega a él desde su preevolución\nconst EVOLVES_HOW = ' + JSON.stringify(evolvesHow, null, 0).replaceAll('","', '",\n"') + ';\n');
 console.log({ pokemon: list.length, descartados: skipped.map(p => p.slug), sinHabilidad: list.filter(p => !p.abilities.length).map(p => p.slug),
   habilidades: abilityList.length, sinTexto: abilityList.filter(a => !a.text).map(a => a.name) });
-if (process.argv.includes('--solo-datos')) process.exit();
 
-const thumbs = [], art = [], noArt = [];
-let next = 0;
-await Promise.all(Array.from({ length: 10 }, async () => {
-  while (next < list.length) {
-    const i = next++, { id, slug } = list[i];
+const parts = process.argv.slice(2), wants = part => !parts.length || parts.includes(part);
+
+async function forEachPokemon(work) {
+  let next = 0;
+  await Promise.all(Array.from({ length: 10 }, async () => { while (next < list.length) { const i = next++; await work(list[i], i); } }));
+}
+// Guarda una pieza en base64 por Pokémon, en bloques que la página carga cuando hacen falta.
+async function writePack(folder, variable, items) {
+  await fs.rm(new URL(folder + '/', OUT), { recursive: true, force: true });
+  await fs.mkdir(new URL(folder + '/', OUT));
+  for (let c = 0; c * CHUNK < list.length; c++) {
+    const block = Array.from({ length: Math.min(CHUNK, list.length - c * CHUNK) }, (_, k) => items[c * CHUNK + k] || '');
+    await fs.writeFile(new URL(`${folder}/${c}.js`, OUT), `${variable}[${c}] = ${JSON.stringify(block).replaceAll('","', '",\n"')};\n`);
+  }
+  console.log({ [folder]: 'listo', faltan: list.filter((_, i) => !items[i]).map(p => p.slug) });
+}
+const toWebp = async png => (await sharp(png).resize(320, 320, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toBuffer()).toString('base64');
+
+if (wants('imagenes')) {
+  const thumbs = [], art = [];
+  await forEachPokemon(async ({ id }, i) => {
     const [sprite, official] = await Promise.all([get(`${IMG}${id}.png`), get(`${IMG}other/official-artwork/${id}.png`)]);
-    const big = official || sprite, small = sprite || official;
-    if (!big) { noArt.push(slug); continue; }
-    art[i] = (await sharp(big).resize(320, 320, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78 }).toBuffer()).toString('base64');
+    if (!sprite && !official) return;
+    art[i] = await toWebp(official || sprite);
     thumbs.push({
-      input: await sharp(small).trim().resize(CELL, CELL, { fit: 'contain', background: '#0000' }).png().toBuffer(),
+      input: await sharp(sprite || official).trim().resize(CELL, CELL, { fit: 'contain', background: '#0000' }).png().toBuffer(),
       left: i % COLS * CELL, top: Math.floor(i / COLS) * CELL,
     });
-  }
-}));
+  });
+  await writePack('art', 'ART', art);
+  await sharp({ create: { width: COLS * CELL, height: Math.ceil(list.length / COLS) * CELL, channels: 4, background: '#0000' } })
+    .composite(thumbs).webp({ quality: 80 }).toFile(new URL('thumbs.webp', OUT).pathname.replace(/^\/(\w:)/, '$1'));
+}
 
-await fs.rm(new URL('art/', OUT), { recursive: true, force: true });
-await fs.mkdir(new URL('art/', OUT));
-for (let c = 0; c * CHUNK < list.length; c++)
-  await fs.writeFile(new URL(`art/${c}.js`, OUT), `ART[${c}] = ${JSON.stringify(Array.from({ length: Math.min(CHUNK, list.length - c * CHUNK) }, (_, k) => art[c * CHUNK + k] || ''), null, 0).replaceAll('","', '",\n"')};\n`);
-await sharp({ create: { width: COLS * CELL, height: Math.ceil(list.length / COLS) * CELL, channels: 4, background: '#0000' } })
-  .composite(thumbs).webp({ quality: 80 }).toFile(new URL('thumbs.webp', OUT).pathname.replace(/^\/(\w:)/, '$1'));
-console.log({ noArt });
+if (wants('shiny')) {
+  const shiny = [];
+  await forEachPokemon(async ({ id }, i) => {
+    const png = await get(`${IMG}other/official-artwork/shiny/${id}.png`) || await get(`${IMG}shiny/${id}.png`);
+    if (png) shiny[i] = await toWebp(png);
+  });
+  await writePack('shiny', 'SHINY', shiny);
+}
+
+if (wants('gritos')) {
+  // MP3 mono: el formato original (Ogg) no suena en muchos iPhone
+  const RATE = 32000, cries = [], decoder = new OggVorbisDecoder();
+  await decoder.ready;
+  let queue = Promise.resolve(); // el decodificador solo admite un archivo a la vez
+  await forEachPokemon(async ({ id, slug }, i) => {
+    const ogg = await get(`${CRY}${id}.ogg`);
+    if (!ogg) return;
+    if (ogg.toString('latin1', 0, 4) !== 'OggS') { cries[i] = ogg.toString('base64'); return; } // unos pocos ya son MP3
+    const { channelData, sampleRate, samplesDecoded } = await (queue = queue.then(async () => { const r = await decoder.decodeFile(ogg); await decoder.reset(); return r; }));
+    if (!samplesDecoded) return console.log('no se pudo leer', slug);
+    // Se pasa todo a 32000 Hz: los originales traen frecuencias que el MP3 no admite
+    const step = sampleRate / RATE, mono = n => channelData.reduce((sum, ch) => sum + (ch[n] || 0), 0) / channelData.length;
+    const pcm = Int16Array.from({ length: Math.floor(samplesDecoded / step) }, (_, n) => {
+      const x = n * step, a = Math.floor(x), v = mono(a) + (mono(a + 1) - mono(a)) * (x - a);
+      return Math.max(-1, Math.min(1, v)) * 32767;
+    });
+    const mp3 = new Mp3Encoder(1, RATE, 48);
+    cries[i] = Buffer.concat([mp3.encodeBuffer(pcm), mp3.flush()].map(b => Buffer.from(b))).toString('base64');
+  });
+  // Algunas formas de Koraidon y Miraidon traen audios enormes: se usa el grito de la forma normal
+  list.forEach((p, i) => { if (cries[i]?.length > 120000) cries[i] = cries[list.findIndex(b => b.num === p.num)]; });
+  await writePack('cries', 'CRIES', cries);
+}
