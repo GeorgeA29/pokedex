@@ -1,4 +1,4 @@
-// Ruleta de premios para después de un combate. Cada casilla tiene la misma probabilidad.
+// Ruleta de premios para después de un combate. Todas las casillas salen igual menos la Master Ball.
 const PRIZES = [
   // texto en dos líneas, color, resultado
   ['Menta', 'a elección', '#7fd069', 'Menta a elección'],
@@ -10,6 +10,12 @@ const PRIZES = [
   ['Master', 'Ball', '#c495f0', '¡Master Ball!'],
   ['Nada', '', '#e9ecf4', 'Nada, otra vez será'],
 ];
+// De cada 50 tiradas, 7 por casilla (14 %) y 1 para la Master Ball (2 %).
+const MASTER = 6;
+const pickPrize = () => {
+  const n = Math.floor(Math.random() * 50), i = Math.floor(n / 7);
+  return n === 49 ? MASTER : i < MASTER ? i : i + 1;
+};
 const SLICE = 360 / PRIZES.length, SPIN_MS = 4500;
 let angle = 0;
 
@@ -20,7 +26,7 @@ function landing(from, i, wobble) {
 }
 
 async function spin() {
-  const button = $('spin'), i = Math.floor(Math.random() * PRIZES.length), from = angle;
+  const button = $('spin'), i = pickPrize(), from = angle;
   button.disabled = true;
   $('prize').textContent = 'Girando…';
   angle = landing(from, i, Math.random());
