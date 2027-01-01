@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pokédex</title>
-<meta name="claude:search" content="Pokédex en español: un buscador de Pokémon por nombre o número, con megas y formas regionales. Cada ficha muestra la imagen, el tipo, las estadísticas base y las debilidades ×4 y ×2, y compara las estadísticas de toda su línea evolutiva, con el nivel al que evoluciona cada uno. También muestra resistencias, versión shiny, grito y mejor naturaleza. El apartado Lista filtra por tipo y generación y ordena por estadísticas. El apartado Equipo permite reunir seis Pokémon, dar a cada uno cualquier habilidad y leer una opinión con nota sobre si el equipo está bien.">
+<meta name="claude:search" content="Pokédex en español: un buscador de Pokémon por nombre o número, con megas y formas regionales. Cada ficha muestra la imagen, el tipo, las estadísticas base y las debilidades ×4 y ×2, y compara las estadísticas de toda su línea evolutiva, con el nivel al que evoluciona cada uno. También muestra resistencias, versión shiny, grito y mejor naturaleza. El apartado Lista filtra por tipo y generación y ordena por estadísticas. El apartado Equipo permite reunir seis Pokémon, dar a cada uno cualquier habilidad y leer una opinión con nota sobre si el equipo está bien. El apartado Ruleta sortea un premio después de cada combate.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23fff' stroke='%23191c2b' stroke-width='3'/%3E%3Cpath d='M2 16a14 14 0 0 1 28 0z' fill='%23e8443a' stroke='%23191c2b' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23fff' stroke='%23191c2b' stroke-width='3'/%3E%3C/svg%3E">
 <style>
   :root { --ink: #191c2b; --muted: #565b70; --line: #dfe2ea; --c1: #f7d13d; --c2: #f7d13d; color-scheme: light; }
@@ -22,6 +22,7 @@
 
   nav { display: flex; gap: 8px; margin-bottom: 18px; }
   nav a { flex: 1; min-height: 46px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 12px; font-weight: 700; text-decoration: none; color: var(--ink); }
+  @media (max-width: 400px) { nav { gap: 6px; } nav a { font-size: 15px; } }
   nav a[aria-current] { background: var(--ink); color: #fff; }
   #slots:focus { outline: none; }
   [hidden] { display: none !important; }
@@ -43,7 +44,7 @@
   .thumb { flex: none; width: 48px; height: 48px; background: url(thumbs.webp); }
   #list span { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-  #card, #team, #browse { background: #fff; border-radius: 20px; padding: 28px; }
+  #card, #team, #browse, #prizes { background: #fff; border-radius: 20px; padding: 28px; }
   #card { display: grid; grid-template-columns: 320px 1fr; gap: 28px 40px; }
   .who { display: flex; flex-direction: column; }
   .num { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -130,9 +131,20 @@
   .says li { padding: 9px 0; border-top: 1px solid var(--line); }
   #opinion > .note { margin-top: 20px; }
 
+  #prizes { text-align: center; }
+  #prizes h1 { margin-bottom: 4px; }
+  .wheel { position: relative; width: min(100%, 440px); margin: 24px auto 20px; }
+  .wheel svg { display: block; width: 100%; border-radius: 50%; }
+  .wheel path { stroke: var(--ink); stroke-width: 3; }
+  .wheel text { font-size: 18px; font-weight: 700; text-anchor: middle; fill: var(--ink); }
+  .wheel::before { content: ""; position: absolute; z-index: 1; top: -12px; left: 50%; width: 32px; height: 34px; translate: -50%; background: var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  #spin { position: absolute; inset: 0; margin: auto; width: 27%; height: 27%; padding: 0; border: 5px solid var(--ink); border-radius: 50%; background: linear-gradient(#e8443a 0 28%, var(--ink) 28% 32%, #fff 32% 68%, var(--ink) 68% 72%, #fff 72%); font-weight: 800; cursor: pointer; }
+  #spin:disabled { color: var(--muted); cursor: default; }
+  #prize { min-height: 40px; font-size: 28px; line-height: 40px; font-weight: 800; }
+
   @media (max-width: 760px) {
     #card { grid-template-columns: minmax(0, 1fr); }
-    #card, #team, #browse { padding: 20px; }
+    #card, #team, #browse, #prizes { padding: 20px; }
     #filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #rows { grid-template-columns: minmax(0, 1fr); }
     .acts button { padding: 4px 10px; }
@@ -154,8 +166,8 @@
 </head>
 <body>
 <main>
-  <nav aria-label="Apartados"><a id="toDex" href="#pikachu">Pokédex</a><a id="toList" href="#lista">Lista</a><a id="toTeam" href="#equipo">Equipo</a></nav>
-  <div class="search">
+  <nav aria-label="Apartados"><a id="toDex" href="#pikachu">Pokédex</a><a id="toList" href="#lista">Lista</a><a id="toTeam" href="#equipo">Equipo</a><a id="toWheel" href="#ruleta">Ruleta</a></nav>
+  <div class="search" id="search">
     <label for="q" id="qLabel">Busca un Pokémon</label>
     <input id="q" type="text" placeholder="Nombre o número" autocomplete="off" autocapitalize="off" spellcheck="false"
       role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list">
@@ -179,14 +191,24 @@
     <ul class="slots" id="slots" tabindex="-1"></ul>
     <div id="opinion" aria-live="polite"></div>
   </section>
+  <section id="prizes" aria-label="Ruleta de premios" hidden>
+    <h1>Ruleta de premios</h1>
+    <p>Gírala después de cada combate.</p>
+    <div class="wheel">
+      <svg viewBox="-200 -200 400 400" aria-hidden="true"><g id="wheel"></g></svg>
+      <button type="button" id="spin">Girar</button>
+    </div>
+    <p id="prize" aria-live="polite"></p>
+  </section>
 </main>
 
 <!-- Sube el número de ?v= al cambiar cualquiera de estos archivos: evita que el navegador mezcle versiones. -->
-<script src="data.js?v=5"></script>
-<script src="equipo.js?v=5"></script>
-<script src="evoluciones.js?v=5"></script>
-<script src="naturaleza.js?v=5"></script>
-<script src="lista.js?v=5"></script>
+<script src="data.js?v=6"></script>
+<script src="equipo.js?v=6"></script>
+<script src="evoluciones.js?v=6"></script>
+<script src="naturaleza.js?v=6"></script>
+<script src="lista.js?v=6"></script>
+<script src="ruleta.js?v=6"></script>
 <script>
 // Datos e imágenes van junto a la página (los genera tools/build.mjs). Ilustraciones y gritos se cargan por bloques.
 const CHUNK = 40, COLS = 40, CELL = 48;
@@ -534,18 +556,20 @@ const VIEWS = {
   pokedex: { link: 'toDex', box: 'card', label: 'Busca un Pokémon', render: renderSlug },
   lista: { link: 'toList', box: 'browse', label: 'Busca en la lista', render: renderList },
   equipo: { link: 'toTeam', box: 'team', label: 'Añade un Pokémon a tu equipo', render: renderTeam },
+  ruleta: { link: 'toWheel', box: 'prizes', label: '', render: renderWheel },
 };
 let view, listMemory = { text: '', y: 0 };
 
 function route() {
   if (view === 'lista') listMemory = { text: q.value, y: scrollY };
   const from = view, slug = location.hash.slice(1).toLowerCase() || 'pikachu';
-  view = slug === 'lista' || slug === 'equipo' ? slug : 'pokedex';
+  view = slug !== 'pokedex' && Object.hasOwn(VIEWS, slug) ? slug : 'pokedex';
   for (const key in VIEWS) {
     $(VIEWS[key].box).hidden = key !== view;
     if (key === view) $(VIEWS[key].link).setAttribute('aria-current', 'page');
     else $(VIEWS[key].link).removeAttribute('aria-current');
   }
+  $('search').hidden = view === 'ruleta';
   closeList();
   q.value = view === 'lista' ? listMemory.text : '';
   q.disabled = false; q.placeholder = 'Nombre o número';
@@ -559,6 +583,7 @@ function renderSlug(slug) {
   card.innerHTML = '<p class="msg">Ese Pokémon no existe. Prueba con otro nombre o número.</p>';
 }
 setupList();
+setupWheel();
 addEventListener('hashchange', route);
 route();
 </script>
